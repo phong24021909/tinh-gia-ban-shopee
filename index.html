@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Công cụ tính giá bán in 3D: Shopee &amp; Ngoài sàn</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --pill: #f0f2f5;
+      --border: #d1d5db;
+      --accent-bg: #dcf1ff;
+      --text: #111827;
+      --muted: #6b7280;
+      --c-cost: #2575fc;
+      --c-fee: #705ec2;
+      --c-profit: #228a49;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1115;
+        --card: #1b1d22;
+        --pill: #262930;
+        --border: #374151;
+        --accent-bg: #192967;
+        --text: #f3f4f6;
+        --muted: #9ca3af;
+        --c-cost: #60a5fa;
+        --c-fee: #a78bfa;
+        --c-profit: #34d399;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 740px; margin: 0 auto; }
+    .page-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin: 0 0 14px 0;
+    }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 540px) {
+      .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-strip > :first-child { grid-column: 1 / -1; }
+    }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card.accent { background: var(--accent-bg); }
+    .kpi-label { font-size: 13px; color: var(--muted); }
+    .kpi-val {
+      font-size: clamp(20px, 3vw, 25px);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
+    }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .split-stage { margin-bottom: 14px; }
+    .stage-title { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    .split-bar {
+      display: flex;
+      height: 28px;
+      border-radius: 8px;
+      overflow: hidden;
+      gap: 2px;
+      margin-bottom: 10px;
+    }
+    .split-seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      transition: width 0.15s ease;
+    }
+    .legend-row { display: flex; gap: 16px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .control-deck {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px 24px;
+      margin-bottom: 12px;
+    }
+    .slider-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 8px; }
+    .slider-row { display: flex; align-items: center; gap: 10px; }
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--c-cost);
+      cursor: pointer;
+      height: 6px;
+      min-width: 80px;
+    }
+    .num-wrap {
+      display: inline-flex;
+      align-items: center;
+      background: var(--pill);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      gap: 4px;
+    }
+    .num-wrap:focus-within {
+      border-color: var(--c-cost);
+      outline: 2px solid color-mix(in srgb, var(--c-cost) 25%, transparent);
+    }
+    .num-input {
+      width: 58px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      outline: none;
+      font-family: inherit;
+    }
+    .num-unit {
+      font-size: 12px;
+      color: var(--muted);
+      user-select: none;
+    }
+    details summary { cursor: pointer; font-size: 13px; font-weight: 500; user-select: none; }
+    .adv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px 24px;
+      margin-top: 14px;
+    }
+    .adv-note { font-size: 12px; color: var(--muted); margin-top: 14px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1 class="page-title">Tính giá bán in 3D: Shopee &amp; Ngoài sàn</h1>
+
+    <div class="kpi-strip">
+      <div class="card accent">
+        <div class="kpi-label">Giá bán trên Shopee</div>
+        <div class="kpi-val" id="out-shopee">0 đ</div>
+        <div class="kpi-sub" id="out-shopee-fee">Phí sàn &amp; thuế: 0 đ</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Giá bán ngoài Shopee</div>
+        <div class="kpi-val" id="out-direct">0 đ</div>
+        <div class="kpi-sub" id="out-diff">Cao hơn ngoài: +0%</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Lợi nhuận ròng / SP</div>
+        <div class="kpi-val" id="out-profit">0 đ</div>
+        <div class="kpi-sub" id="out-cost">Giá vốn SX: 0 đ</div>
+      </div>
+    </div>
+
+    <div class="card split-stage">
+      <div class="stage-title">Cơ cấu giá bán trên Shopee (để giữ nguyên tiền lời ròng)</div>
+      <div class="split-bar">
+        <div id="seg-cost" class="split-seg" style="background: var(--c-cost); width: 44%;">44%</div>
+        <div id="seg-fee" class="split-seg" style="background: var(--c-fee); width: 44%;">44%</div>
+        <div id="seg-profit" class="split-seg" style="background: var(--c-profit); width: 12%;">12%</div>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot" style="background: var(--c-cost);"></span><span id="leg-cost">Giá vốn: 0 đ</span></span>
+        <span class="legend-item"><span class="legend-dot" style="background: var(--c-fee);"></span><span id="leg-fee">Phí sàn &amp; thuế: 0 đ</span></span>
+        <span class="legend-item"><span class="legend-dot" style="background: var(--c-profit);"></span><span id="leg-profit">Lợi nhuận: 0 đ</span></span>
+      </div>
+    </div>
+
+    <div class="card control-deck">
+      <div>
+        <label class="slider-label" for="num-hours">Giờ in (giờ)</label>
+        <div class="slider-row">
+          <input id="in-hours" type="range" min="0.5" max="30" step="0.5" value="1.5">
+          <div class="num-wrap">
+            <input id="num-hours" class="num-input" type="number" min="0" step="0.5" value="1.5">
+            <span class="num-unit">h</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <label class="slider-label" for="num-grams">Khối lượng nhựa (g)</label>
+        <div class="slider-row">
+          <input id="in-grams" type="range" min="10" max="1000" step="10" value="40">
+          <div class="num-wrap">
+            <input id="num-grams" class="num-input" type="number" min="0" step="5" value="40">
+            <span class="num-unit">g</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <label class="slider-label" for="num-filament">Giá nhựa (nghìn đ/kg)</label>
+        <div class="slider-row">
+          <input id="in-filament" type="range" min="150" max="800" step="10" value="150">
+          <div class="num-wrap">
+            <input id="num-filament" class="num-input" type="number" min="0" step="10" value="150">
+            <span class="num-unit">k</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <label class="slider-label" for="num-margin">Biên lợi nhuận ngoài sàn</label>
+        <div class="slider-row">
+          <input id="in-margin" type="range" min="10" max="60" step="1" value="21">
+          <div class="num-wrap">
+            <input id="num-margin" class="num-input" type="number" min="1" max="90" step="1" value="21">
+            <span class="num-unit">%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <details class="card" open>
+      <summary>Tùy chỉnh chi phí máy, đóng gói và biểu phí Shopee</summary>
+      <div class="adv-grid">
+        <div>
+          <label class="slider-label" for="num-hour-rate">Đơn giá giờ in (nghìn/h)</label>
+          <div class="slider-row">
+            <input id="in-hour-rate" type="range" min="3" max="25" step="1" value="6">
+            <div class="num-wrap">
+              <input id="num-hour-rate" class="num-input" type="number" min="0" step="1" value="6">
+              <span class="num-unit">k/h</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="slider-label" for="num-pack">Đóng gói &amp; công (nghìn đ)</label>
+          <div class="slider-row">
+            <input id="in-pack" type="range" min="0" max="40" step="1" value="5">
+            <div class="num-wrap">
+              <input id="num-pack" class="num-input" type="number" min="0" step="1" value="5">
+              <span class="num-unit">k</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="slider-label" for="num-cat-fee">Phí cố định ngành hàng</label>
+          <div class="slider-row">
+            <input id="in-cat-fee" type="range" min="2" max="17" step="0.5" value="14">
+            <div class="num-wrap">
+              <input id="num-cat-fee" class="num-input" type="number" min="0" max="50" step="0.5" value="14">
+              <span class="num-unit">%</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="slider-label" for="num-ads">Ads &amp; dự phòng hoàn</label>
+          <div class="slider-row">
+            <input id="in-ads" type="range" min="0" max="20" step="1" value="5">
+            <div class="num-wrap">
+              <input id="num-ads" class="num-input" type="number" min="0" max="50" step="1" value="5">
+              <span class="num-unit">%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="adv-note">
+        Đã cộng tự động phí Shopee 2026: Phí xử lý giao dịch 6%, Voucher Xtra 5,5% (tối đa 50.000đ/SP), Thuế TMĐT 1,5%, Phí hạ tầng + PiShip 5.700đ/đơn và 5% hao hụt nhựa.
+      </div>
+    </details>
+  </div>
+
+  <script>
+    const fmtVND = (n) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
+
+    const fields = ['hours', 'grams', 'filament', 'margin', 'hour-rate', 'pack', 'cat-fee', 'ads'];
+    const pairs = {};
+
+    fields.forEach((key) => {
+      const range = document.getElementById(`in-${key}`);
+      const num = document.getElementById(`num-${key}`);
+      pairs[key] = { range, num };
+
+      range.addEventListener('input', () => {
+        num.value = range.value;
+        updateCalc();
+      });
+
+      num.addEventListener('input', () => {
+        const val = parseFloat(num.value);
+        if (Number.isFinite(val)) {
+          const min = parseFloat(range.min);
+          const max = parseFloat(range.max);
+          range.value = String(Math.min(max, Math.max(min, val)));
+        }
+        updateCalc();
+      });
+    });
+
+    function getVal(key) {
+      const v = parseFloat(pairs[key].num.value);
+      return Number.isFinite(v) && v >= 0 ? v : 0;
+    }
+
+    function updateCalc() {
+      const hours = getVal('hours');
+      const grams = getVal('grams');
+      const filamentK = getVal('filament');
+      const marginPct = Math.min(0.95, getVal('margin') / 100);
+      const hourRateK = getVal('hour-rate');
+      const packK = getVal('pack');
+      const catFeePct = getVal('cat-fee') / 100;
+      const adsPct = getVal('ads') / 100;
+
+      // 1. Giá vốn sản xuất (cộng 5% hao hụt nhựa)
+      const plasticCost = (grams / 1000) * (filamentK * 1000) * 1.05;
+      const machineCost = hours * (hourRateK * 1000);
+      const packCost = packK * 1000;
+      const totalCost = plasticCost + machineCost + packCost;
+
+      // 2. Giá ngoài Shopee & lợi nhuận ròng
+      const directPrice = totalCost / Math.max(0.05, 1 - marginPct);
+      const netProfit = directPrice - totalCost;
+
+      // 3. Giá trên Shopee (giữ nguyên netProfit, tính trần 50k của Voucher Xtra)
+      const fixedOrderFee = 5700; // 3.000đ hạ tầng + 2.700đ PiShip
+      const vxRate = 0.055;
+      const baseRateNoVx = catFeePct + 0.06 + 0.015 + adsPct;
+      const totalRateWithVx = baseRateNoVx + vxRate;
+
+      let shopeePrice = (totalCost + fixedOrderFee + netProfit) / Math.max(0.05, 1 - totalRateWithVx);
+      if (shopeePrice * vxRate > 50000) {
+        shopeePrice = (totalCost + fixedOrderFee + 50000 + netProfit) / Math.max(0.05, 1 - baseRateNoVx);
+      }
+
+      const shopeeFees = shopeePrice - totalCost - netProfit;
+      const diffPct = directPrice > 0 ? ((shopeePrice - directPrice) / directPrice) * 100 : 0;
+
+      document.getElementById('out-shopee').textContent = fmtVND(shopeePrice);
+      document.getElementById('out-shopee-fee').textContent = `Phí sàn & thuế: ${fmtVND(shopeeFees)}`;
+      document.getElementById('out-direct').textContent = fmtVND(directPrice);
+      document.getElementById('out-diff').textContent = `Cao hơn ngoài: +${diffPct.toFixed(0)}%`;
+      document.getElementById('out-profit').textContent = fmtVND(netProfit);
+      document.getElementById('out-cost').textContent = `Giá vốn SX: ${fmtVND(totalCost)}`;
+
+      const pCost = shopeePrice > 0 ? Math.round((totalCost / shopeePrice) * 100) : 0;
+      const pFee = shopeePrice > 0 ? Math.round((shopeeFees / shopeePrice) * 100) : 0;
+      const pProfit = Math.max(0, 100 - pCost - pFee);
+
+      const segCost = document.getElementById('seg-cost');
+      const segFee = document.getElementById('seg-fee');
+      const segProfit = document.getElementById('seg-profit');
+
+      segCost.style.width = `${pCost}%`;
+      segCost.textContent = pCost >= 10 ? `${pCost}%` : '';
+      segFee.style.width = `${pFee}%`;
+      segFee.textContent = pFee >= 10 ? `${pFee}%` : '';
+      segProfit.style.width = `${pProfit}%`;
+      segProfit.textContent = pProfit >= 10 ? `${pProfit}%` : '';
+
+      document.getElementById('leg-cost').textContent = `Giá vốn: ${fmtVND(totalCost)}`;
+      document.getElementById('leg-fee').textContent = `Phí sàn & thuế: ${fmtVND(shopeeFees)}`;
+      document.getElementById('leg-profit').textContent = `Lợi nhuận: ${fmtVND(netProfit)}`;
+    }
+
+    updateCalc();
+  </script>
+</body>
+</html>
